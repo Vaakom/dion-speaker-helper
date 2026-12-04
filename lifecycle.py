@@ -50,6 +50,21 @@ def active_lifecycle(root, msg):
         previous = json.loads(path.read_text('utf-8'))
     except FileNotFoundError:
         previous = {}
+    if document_ended(previous, msg['page_id']):
+        return
     save_lifecycle(root, {key: msg[key] for key in ('client', 'tab', 'page_id', 'meeting_id')} |
                    {'state': 'active', 'last_at': time.time(), 'lifecycle_version': 1,
                     'ends': previous.get('ends', [])})
+
+
+def document_ended(value, page_id):
+    return ((value.get('page_id') == page_id and value.get('state') == 'ended')
+            or any(event.get('page_id') == page_id for event in value.get('ends', [])))
+
+
+def closed_document(root, client, tab, page_id):
+    path = lifecycle_path(root, client, tab)
+    try:
+        return document_ended(json.loads(path.read_text('utf-8')), page_id)
+    except FileNotFoundError:
+        return False

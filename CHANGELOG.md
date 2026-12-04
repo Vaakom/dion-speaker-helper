@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 - 2026-11-29
+
+- Ignore late observations for closed documents, including after reconnect or navigation.
+- Report participant-name coverage, screen sharing and background observation in journal status.
+- Discover the installed native host from Chrome registration by default. Use `--source-only` for isolated verification.
+
 ## 0.8.0 - 2026-11-19
 
 - Expose executing extension/host versions and protocol compatibility; persist observed versions in journal metadata. No extra permissions.

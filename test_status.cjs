@@ -3,6 +3,14 @@ const assert=require('node:assert/strict');
 const {journalView}=require('./extension/status-view.js');
 const base={enabled:true,isDion:true,connection:{connected:true},status:{ok:true,state:'auto_journaling',last_at:100,path:'C:/journal/events.jsonl',speakers:[],observation_state:'observing'}};
 test('fresh acknowledgement is healthy, silence is not an error',()=>assert.equal(journalView(base,102000).tone,'success'));
+test('fresh journal warns about missing names and identifies a background tab',()=>{
+ const v=journalView({...base,status:{...base.status,coverage:{tiles:4,named_tiles:1,ambiguous_tiles:2,hidden:true}}},102000);
+ assert.equal(v.tone,'warning');assert.match(v.detail,/1 из 4/);assert.match(v.detail,/Вкладка в фоне/);
+});
+test('screen sharing without tiles retains active microphone evidence',()=>{
+ const v=journalView({...base,status:{...base.status,speakers:['Анна'],coverage:{tiles:0,named_tiles:0,ambiguous_tiles:0,sharing:true}}},102000);
+ assert.equal(v.label,'Демонстрация без плиток');assert.match(v.detail,/Анна/);
+});
 test('status expires without a storage update',()=>assert.equal(journalView(base,106000).label,'Журнал не обновляется'));
 test('disconnect overrides a recent success and preserves journal path',()=>{
  const v=journalView({...base,connection:{connected:false}},102000);assert.equal(v.tone,'error');assert.equal(v.path,base.status.path);

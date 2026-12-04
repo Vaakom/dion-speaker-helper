@@ -40,7 +40,7 @@ Configure [Dion Secretary](https://github.com/Vaakom/agent-skills/tree/main/dion
 python -X utf8 -B verify.py
 ```
 
-Node.js must be on PATH, supplied with `--node`, or configured locally. Checks use synthetic fixtures and do not connect to accounts or capture sound. `--runtime PATH` also tests an existing native launcher with a harmless unbind message. CI checks the standalone product without a local runtime or secretary checkout.
+Node.js must be on PATH, supplied with `--node`, or configured locally. Checks use synthetic fixtures and do not connect to accounts or capture sound. On Windows the verifier looks up the installed Chrome Native Messaging host in the current user's registry and tests its launcher with a harmless unbind message. Use `--source-only` for isolated checks or `--runtime PATH --extension-id ID` to select an explicit runtime. CI checks the standalone product without a local runtime or secretary checkout.
 
 The optional `test_recording_autostop.py` checks recorder integration with mocked audio; it needs the secretary source and NumPy. Set `DION_SECRETARY_SKILL` to that skill directory when it is not in the sibling vault layout. Real Dion exit detection still needs live validation after reloading an updated extension.
 
@@ -57,3 +57,12 @@ Machine-local Dion settings: `%LOCALAPPDATA%/DionSecretary/config.json` and `%LO
 ## Version evidence (0.8)
 
 Popup shows the executing extension version and host/protocol acknowledged during journal saves. Unknown means no current host acknowledgement; the installed manifest is not proof of execution. Secretary doctor compares configured manifest with fresh journal metadata and reports known reload mismatches. Update installed host through the normal installer and reload the extension to activate changed code; source edits alone do not deploy it.
+
+## План развития определения говорящего
+
+- [ ] На тестовой встрече проверить в Chrome DevTools, передаёт ли Dion через WebSocket или другой канал приложения события начала и окончания речи с идентификатором участника. Проверить, можно ли надёжно сопоставить этот идентификатор с отображаемым именем.
+- [ ] Если таких событий нет или они непригодны, проверить статистику WebRTC. Оценить, доступны ли уровни звука отдельных входящих аудиодорожек и сохраняется ли их привязка к участникам. При смешанном потоке без отдельных идентификаторов источников этот способ не подходит для журнала имён.
+- [ ] Сравнить найденный сигнал с текущим опросом DOM каждые 500 мс. Провести сценарии с двумя участниками, включая поочерёдную речь, короткие реплики и одновременную речь. Повторить в обычном режиме, при демонстрации экрана и в фоновой вкладке. Сравнить пропуски, неверные имена и задержку определения.
+- [ ] Сделать новый сигнал основным, только если он точнее DOM и сохраняет надёжную привязку к участнику во всех трёх режимах. В этом случае оставить DOM резервным источником. Иначе сохранить текущую схему.
+
+Первую проверку провести через DevTools без новых разрешений расширения. В результатах сохранить метрики и обезличенные примеры событий.

@@ -73,7 +73,7 @@ class LegacyJournal:
                 'speakers':names,'seconds':sample['seconds']}
 
 
-HOST_VERSION = '0.8.0'
+HOST_VERSION = '0.8.1'
 PROTOCOL_VERSION = 1
 
 class Journal(LegacyJournal):
@@ -120,6 +120,20 @@ class Journal(LegacyJournal):
             raise ValueError('Invalid observer state')
         title=str(msg.get('title','DION'))[:160]
         directory=Path(self.config.get('journals',str(Path(__file__).parent/'journals')))
+        from lifecycle import active_lifecycle, closed_document
+        if closed_document(directory, client, tab, page):
+            return {'ok': True, 'state': 'ignored_closed_document'}
+        coverage = msg.get('coverage')
+        if coverage is not None:
+            if not isinstance(coverage, dict):
+                raise ValueError('Invalid observer coverage')
+            counts = [coverage.get(key) for key in ('tiles', 'named_tiles', 'ambiguous_tiles')]
+            if any(type(n) is not int or n < 0 for n in counts):
+                raise ValueError('Invalid observer coverage counts')
+            if counts[1] + counts[2] > counts[0]:
+                raise ValueError('Invalid observer coverage totals')
+            if type(coverage.get('sharing')) is not bool or type(coverage.get('hidden')) is not bool:
+                raise ValueError('Invalid observer visibility')
         digest=hashlib.sha256(f'{client}:{tab}:{page}:{meeting}'.encode()).hexdigest()[:32]
         # Include day; reload/reconnect segments are linked by metadata, not by filenames.
         day=dt.datetime.now().strftime('%Y-%m-%d')
@@ -140,14 +154,15 @@ class Journal(LegacyJournal):
         sample={'schema':2,'monotonic':now,'at':wall,'delay_ms':round(delay),
                 'speakers':names,'state':sample_state,'calibrated':msg.get('calibrated') is True,
                 'profile':profile,'tab':tab,'meeting_id':meeting}
+        if coverage is not None:
+            sample['coverage'] = coverage
         with (target/'events.jsonl').open('a',encoding='utf-8') as out:
             out.write(json.dumps(sample,ensure_ascii=False)+'\n')
         self.streams[key]=target
-        from lifecycle import active_lifecycle
         active_lifecycle(directory, msg)
         return {'ok':True,'state':'auto_journaling','tab':tab,'meeting_id':meeting[:12],
                 'title':title,'path':str(target),'speakers':names,'last_at':wall,'observation_state':sample_state,
-                'host_version': HOST_VERSION, 'protocol_version': PROTOCOL_VERSION}
+                'host_version': HOST_VERSION, 'protocol_version': PROTOCOL_VERSION, 'coverage': coverage}
 
 def main():
     if os.name=='nt':

@@ -40,7 +40,7 @@
       const sharing = [...document.querySelectorAll('#screenshare')].some(visible);
       if (sharing && !activeTiles) speakers.push(...sharingSpeakers());
       const meeting = tiles.length>0 || sharing;
-      return {state: meeting ? 'observing' : 'no_tiles', speakers, tiles:tiles.length, named_tiles:namedTiles, active_tiles:activeTiles, ambiguous_tiles:ambiguousTiles, meeting};
+      return {state: meeting ? 'observing' : 'no_tiles', speakers, tiles:tiles.length, named_tiles:namedTiles, active_tiles:activeTiles, ambiguous_tiles:ambiguousTiles, sharing, meeting};
     } catch { return {state:'invalid_selectors', speakers:[], tiles:0}; }
   }
   async function tick() {
@@ -51,7 +51,12 @@
     if(sample.meeting===true)hadMeeting=true;
     else if(hadMeeting)sample.meeting='uncertain';
     else return;
-    try { await chrome.runtime.sendMessage({type:'sample', ...sample, page_id:pageId, at:Date.now()}); } catch {}
+    const coverage = {
+      tiles: sample.tiles, named_tiles: sample.named_tiles ?? 0,
+      ambiguous_tiles: sample.ambiguous_tiles ?? 0,
+      sharing: sample.sharing === true, hidden: document.hidden === true
+    };
+    try { await chrome.runtime.sendMessage({type:'sample', ...sample, coverage, page_id:pageId, at:Date.now()}); } catch {}
   }
   async function configure() {
     const s = await chrome.storage.local.get(['profile','autoJournalEnabled']);

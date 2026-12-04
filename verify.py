@@ -9,6 +9,19 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
+CHROME_HOST_KEY = r'Software\Google\Chrome\NativeMessagingHosts\local.dion_speaker_helper'
+
+
+def registered_manifest():
+    if os.name != 'nt':
+        return None
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CHROME_HOST_KEY) as key:
+            path = winreg.QueryValueEx(key, '')[0]
+    except FileNotFoundError:
+        return None
+    return Path(path)
 
 
 def check_installed_identity(runtime, extension_id):
@@ -28,11 +41,27 @@ def main():
     settings = json.loads(config.read_text('utf-8-sig')) if config.exists() else {}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--node', default=settings.get('node') or shutil.which('node'))
-    parser.add_argument('--runtime', type=Path, default=Path(settings['runtime']) if settings.get('runtime') else None)
+    runtime_group = parser.add_mutually_exclusive_group()
+    runtime_group.add_argument('--runtime', type=Path)
+    runtime_group.add_argument('--source-only', action='store_true', help='Skip installed-host checks')
     parser.add_argument('--extension-id', default=settings.get('extension_id'))
     args = parser.parse_args()
     if not args.node:
         parser.error('Node.js is required; set --node or add node to PATH')
+    if not args.source_only and args.runtime is None:
+        try:
+            manifest = registered_manifest()
+        except PermissionError:
+            parser.error('Cannot read Chrome registration. Use --source-only or supply --runtime and --extension-id.')
+        if manifest is not None:
+            args.runtime = manifest.parent
+            if not args.extension_id:
+                origins = json.loads(manifest.read_text('utf-8'))['allowed_origins']
+                if len(origins) != 1 or not origins[0].startswith('chrome-extension://'):
+                    parser.error('Invalid registered extension origin')
+                args.extension_id = origins[0].removeprefix('chrome-extension://').rstrip('/')
+        elif settings.get('runtime'):
+            args.runtime = Path(settings['runtime'])
     installed = {}
     if args.runtime:
         check_installed_identity(args.runtime, args.extension_id)

@@ -12,11 +12,11 @@ class AutoTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    j=Journal({'journals':tmp})
    probe=j.handle({'type':'version_probe'})
-   self.assertEqual(probe['host_version'],'0.8.0')
+   self.assertEqual(probe['host_version'],'0.8.1')
    self.assertEqual(probe['protocol_version'],1)
-   ack=j.handle({**self.message(),'extension_version':'0.8.0'})
+   ack=j.handle({**self.message(),'extension_version':'0.8.1'})
    meta=json.loads(Path(ack['path'],'meta.json').read_text('utf-8'))
-   self.assertEqual(meta['versions']['extension'],'0.8.0')
+   self.assertEqual(meta['versions']['extension'],'0.8.1')
    self.assertEqual(meta['versions']['host'],probe['host_version'])
  def test_creates_journals_without_recorder_and_isolates_tabs(self):
   with tempfile.TemporaryDirectory() as tmp:
@@ -33,6 +33,25 @@ class AutoTests(unittest.TestCase):
    self.assertEqual(len(Path(a['path'],'events.jsonl').read_text('utf-8').splitlines()),2)
    j.handle({**self.message(),'type':'auto_end'})
    self.assertIn('ended_at',json.loads(Path(a['path'],'meta.json').read_text('utf-8')))
+ def test_closed_document_ignores_late_samples_across_reconnect_and_navigation(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   cfg={'journals':tmp}; j=Journal(cfg)
+   sample={**self.message(),'lifecycle_version':1}
+   old=j.handle(sample)
+   events=Path(old['path'],'events.jsonl')
+   before=events.read_bytes()
+   j.handle({**sample,'type':'auto_end','reason':'browser_window_closed'})
+   j=Journal(cfg)
+   self.assertEqual(j.handle(sample)['state'],'ignored_closed_document')
+   self.assertEqual(j.handle({**sample,'page_id':'document-67890'})['state'],'auto_journaling')
+   self.assertEqual(j.handle(sample)['state'],'ignored_closed_document')
+   self.assertEqual(events.read_bytes(),before)
+ def test_coverage_in_ack_and_journal(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   coverage=dict(tiles=2,named_tiles=1,ambiguous_tiles=1,sharing=True,hidden=True)
+   ack=Journal({'journals':tmp}).handle({**self.message(),'coverage':coverage})
+   self.assertEqual(ack['coverage'],coverage)
+   self.assertEqual(json.loads(Path(ack['path'],'events.jsonl').read_text('utf-8'))['coverage'],coverage)
  def test_invalid_or_stale_sample_does_not_create_journal(self):
   with tempfile.TemporaryDirectory() as tmp:
    j=Journal({'journals':tmp})

@@ -157,7 +157,7 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
       connect().postMessage({
         type:'auto_sample',tab:sender.tab.id,page_id:m.page_id,client:doc.client,
         extension_version:activeExtensionVersion,lifecycle_version:1,meeting_id:doc.meeting,title,
-        at:m.at,state:m.state,speakers:m.speakers,tiles:m.tiles,
+        at:m.at,state:m.state,speakers:m.speakers,tiles:m.tiles,coverage:m.coverage,
         calibrated:s.profile?.calibrated===true,profile:JSON.stringify(s.profile||{})
       });
     })().catch(e=>publish({ok:false,tab:sender.tab.id,error:e.message}));
