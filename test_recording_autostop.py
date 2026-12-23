@@ -59,7 +59,52 @@ class AutoStopTests(unittest.TestCase):
                 j = Journal(j.config)  # No in-memory streams survive reconnect.
                 j.handle(self.sample(type='auto_end', reason=reason))
                 monitor = MeetingMonitor(binding, browser_probe=lambda: True)
-                self.assertEqual(monitor.poll(0), reason)
+                if reason == 'tab_closed':
+                    self.assertIsNone(monitor.poll(0))
+                    self.assertIsNone(monitor.poll(59.99))
+                    self.assertEqual(monitor.poll(60), reason)
+                else:
+                    self.assertEqual(monitor.poll(0), reason)
+
+    def test_return_in_new_tab_cancels_deadline_and_rebinds(self):
+        with TestDirectory() as folder:
+            j, binding = self.fixture(folder)
+            self.assertEqual(binding['room'], 'Synthetic')
+            m = MeetingMonitor(binding, browser_probe=lambda: True)
+            j.handle(self.sample(type='auto_end', reason='tab_closed'))
+            self.assertIsNone(m.poll(0))
+            j.handle(self.sample(tab=2, page_id='document-return', meeting_id='b'*64))
+            self.assertIsNone(m.poll(58))
+            self.assertEqual(m.binding['tab'],2)
+            self.assertIsNone(m.poll(70))
+            j.handle(self.sample(tab=2,page_id='document-return',type='auto_end',reason='tab_closed'))
+            self.assertIsNone(m.poll(75))
+            self.assertEqual(m.poll(135),'tab_closed')
+
+    def test_existing_duplicate_cannot_take_over_recording(self):
+        with TestDirectory() as folder:
+            j, binding = self.fixture(folder)
+            m = MeetingMonitor(binding, browser_probe=lambda: True)
+            j.handle(self.sample(tab=2, page_id='document-existing'))
+            time.sleep(.025)
+            j.handle(self.sample(type='auto_end', reason='tab_closed'))
+            self.assertIsNone(m.poll(0))
+            self.assertTrue(m.cancelled)
+            j.handle(self.sample(tab=2, page_id='document-existing', type='auto_end', reason='tab_closed'))
+            self.assertIsNone(m.poll(65))
+            self.assertIsNone(m.poll(130))
+
+    def test_ambiguous_return_never_stops(self):
+        with TestDirectory() as folder:
+            j, binding = self.fixture(folder)
+            m = MeetingMonitor(binding, browser_probe=lambda: True)
+            j.handle(self.sample(type='auto_end', reason='tab_closed'))
+            self.assertIsNone(m.poll(0))
+            for tab in (2,3):
+                j.handle(self.sample(tab=tab,page_id='document-return-'+str(tab)))
+            self.assertIsNone(m.poll(60))
+            self.assertTrue(m.cancelled)
+            self.assertIsNone(m.poll(100))
 
     def test_browser_close_works_without_extension_end_event(self):
         with TestDirectory() as folder:
@@ -92,6 +137,17 @@ class AutoStopTests(unittest.TestCase):
             self.assertIsNone(monitor.poll(100))
             Path(binding['lifecycle_path']).write_text('{incomplete', 'utf-8')
             self.assertIsNone(monitor.poll(1000))
+
+    def test_other_window_and_transient_loss_do_not_stop_bound_meeting(self):
+        with TestDirectory() as folder:
+            j, binding = self.fixture(folder)
+            j.handle(self.sample(tab=2, meeting_id='b'*64))
+            j.handle(self.sample(tab=2, type='auto_end', reason='browser_window_closed'))
+            state = [True]
+            monitor = MeetingMonitor(binding, browser_probe=lambda: state[0])
+            for now, observed in enumerate((True, False, True, False, None, False, True)):
+                state[0] = observed
+                self.assertIsNone(monitor.poll(now))
 
     def test_window_close_is_not_masked_by_earlier_advisory(self):
         with TestDirectory() as folder:
@@ -153,7 +209,7 @@ class AutoStopTests(unittest.TestCase):
             self.assertIsNone(metadata['meeting_watch_binding'])
             self.assertTrue(metadata['journal_issue'])
 
-    def test_only_window_and_browser_close_stop_capture_and_notify_after_wav_finalization(self):
+    def test_confirmed_closures_notify_once_after_wav_finalization(self):
         # All audio is synthetic; no real device is opened.
         reasons = ('browser_closed', 'browser_window_closed', 'tab_closed', 'meeting_ended',
                    'meeting_page_closed', 'meeting_changed', 'notification_failure', 'completion_failure', 'monitor_failure', 'monitor_init_failure', None)
@@ -163,7 +219,7 @@ class AutoStopTests(unittest.TestCase):
                 binding = {'tab': 1} if reason is not None else None
                 (session/'meta.json').write_text(json.dumps({'title': 'Synthetic', 'meeting_watch_binding': binding}), 'utf-8')
                 frames, notifications, sleeps = [], [], []
-                automatic = reason in ('browser_closed', 'browser_window_closed', 'completion_failure')
+                automatic = reason in ('browser_closed', 'browser_window_closed', 'tab_closed', 'completion_failure')
                 class Stream:
                     def __init__(self, callback): self.callback = callback
                     def is_active(self):
@@ -213,7 +269,7 @@ class AutoStopTests(unittest.TestCase):
                     secretary.record(types.SimpleNamespace(session=folder, speaker=10, mic=9, no_mic=False))
                 self.assertEqual(len(sleeps), 1 if automatic else 4)
                 self.assertEqual(len(frames), 2 if automatic else 8)
-                self.assertEqual(len(notifications), 0 if reason in (None, 'monitor_failure', 'monitor_init_failure') else 1)
+                self.assertEqual(len(notifications), int(automatic))
                 state = json.loads((session/'status.json').read_text('utf-8'))
                 self.assertEqual(state['stop_reason']['code'], ('browser_closed' if reason == 'completion_failure' else reason) if automatic else 'manual_stop')
                 self.assertEqual(state['stop_reason']['automatic'], automatic)

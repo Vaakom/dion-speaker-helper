@@ -70,11 +70,11 @@ def main():
     for path in ROOT.glob('*.py'):
         compile(path.read_text('utf-8'), str(path), 'exec')
     subprocess.run([sys.executable, '-X', 'utf8', '-B', '-m', 'unittest',
-        'test_helper', 'test_hybrid', 'test_browser_names', 'test_auto_journals', 'test_install'], cwd=ROOT, check=True)
+        'test_helper', 'test_hybrid', 'test_browser_names', 'test_auto_journals', 'test_install', 'test_screen_capture'], cwd=ROOT, check=True)
     for path in (ROOT / 'extension').glob('*.js'):
         subprocess.run([args.node, '--check', str(path)], check=True)
     subprocess.run([args.node, '--test', *[str(ROOT / name) for name in
-        ('test_content.cjs', 'test_auto_background.cjs', 'test_status.cjs', 'test_lifecycle.cjs', 'test_toolbar.cjs')]], check=True)
+        ('test_content.cjs', 'test_auto_background.cjs', 'test_status.cjs', 'test_lifecycle.cjs', 'test_toolbar.cjs', 'test_snapshot.cjs')]], check=True)
     if args.runtime:
         for name, before in installed.items():
             if (args.runtime / name).read_bytes() != before:

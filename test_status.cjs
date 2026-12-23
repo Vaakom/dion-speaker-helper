@@ -60,13 +60,14 @@ test('popup refresh timer expires cached status and clipboard offers manual fall
  function element(){return {textContent:'',dataset:{},value:'',disabled:false,focus(){this.focused=true;},select(){this.selected=true;}};}
  const document={getElementById:id=>elements[id]??=(element())};
  class Clock extends Date{static now(){return now;}}
- const context={document,journalView:v=>journalView(v,now),Date:Clock,Math,
- chrome:{runtime:{sendMessage:async()=>base,openOptionsPage:()=>{}},storage:{onChanged:{addListener:()=>{}}}},
+ const context={document,location:{hash:''},journalView:v=>journalView(v,now),Date:Clock,Math,
+ chrome:{tabs:{query:async()=>[{id:1}]},runtime:{sendMessage:async()=>base,openOptionsPage:()=>{}},storage:{local:{get:async()=>({'journalDoc:1':{page:'new',meeting:'b'}})},session:{get:async()=>({'screenResult:1':{page:'old',meeting:'a',message:'old'}})},onChanged:{addListener:()=>{}}}},
  navigator:{clipboard:{writeText:async text=>{if(fail)throw Error('denied');copied=text;}}},
  setInterval:f=>{timer=f;return 1;},clearInterval:()=>{},addEventListener:()=>{}};
  vm.runInNewContext(fs.readFileSync(__dirname+'/extension/popup.js','utf8'),context);
  await new Promise(setImmediate);
  assert.equal(elements.status.textContent,'Журнал записывается');
+ assert.notEqual(elements['capture-result']?.textContent,'old');
  now=106000;await timer();assert.equal(elements.status.textContent,'Журнал не обновляется');
  await elements.copy.onclick();assert.equal(copied,base.status.path);
  fail=true;await elements.copy.onclick();assert.ok(elements.path.selected);assert.match(elements['copy-result'].textContent,/Ctrl\+C/);

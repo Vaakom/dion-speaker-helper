@@ -73,7 +73,7 @@ class LegacyJournal:
                 'speakers':names,'seconds':sample['seconds']}
 
 
-HOST_VERSION = '0.8.1'
+HOST_VERSION = '0.9.0'
 PROTOCOL_VERSION = 1
 
 class Journal(LegacyJournal):
@@ -81,7 +81,27 @@ class Journal(LegacyJournal):
     def __init__(self,config):
         super().__init__(config)
         self.streams={}
+        self.capture = None
+        self.screen_used = False
     def handle(self,msg):
+        if msg.get('type') in ('screen_start','screen_part','screen_save'):
+            try:
+                if msg['type'] == 'screen_start' and not self.screen_used:
+                    self.screen_used = True
+                    if not self.config.get('notes'):
+                        return {'ok':False,'reason':'Не настроена папка протоколов Dion.'}
+                    from screen_capture import Capture
+                    self.capture = Capture(self.config, msg)
+                    return {'ok':True,'state':'screen_ready'}
+                if self.capture is None:
+                    raise ValueError()
+                result = self.capture.handle(msg)
+                if msg['type'] == 'screen_save':
+                    self.capture = None
+                return result
+            except Exception:
+                self.capture = None
+                return {'ok':False,'reason':'Не удалось сохранить снимок. Проверьте запись и привязку вкладки.'}
         if msg.get('type') == 'version_probe':
             return {'ok': True, 'state': 'versions', 'host_version': HOST_VERSION, 'protocol_version': PROTOCOL_VERSION}
         if msg.get('type') not in ('auto_sample','auto_end'):

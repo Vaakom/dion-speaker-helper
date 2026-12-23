@@ -4,6 +4,12 @@ Chrome extension and local Native Messaging host for Dion speaker journals. The 
 
 ## Recent changes
 
+### Снимок демонстрации (расширение 0.10.0, обработчик 0.9.0)
+
+Закрепите значок Dion на панели Chrome 127 или новее. При активной записи на вкладке с демонстрацией нажмите значок один раз. Зелёная галочка подтверждает сохранение PNG, красный восклицательный знак сообщает об ошибке. Отметка исчезает через две секунды. Вне демонстрации открывается журнал. Правый клик даёт доступ к журналу, настройкам и диагностике. Открытие меню ничего не снимает. Горячих клавиш и фоновой съёмки нет. Dion Secretary 2.7.0 и новее встроит кадры при подготовке протокола.
+
+Обновите локальный обработчик и расширение вместе. При установке передайте `--secretary-config` с путём к настройкам рекордера, где указан существующий каталог `notes`. Перезагрузите расширение до открытия встречи. Для снимков требуется привязка записи к журналу вкладки. Если обработчик не настроен или сайт не даёт доступ к отдельному видеопотоку, снимок недоступен. Журнал продолжает работать.
+
 - [2026-11-11 — Improve Dion speaker journaling](https://github.com/Vaakom/dion-speaker-helper/commit/01977dc2a3c9fe0b1522d7f67ea7eb631a38b27f): use room URLs and screen-share microphone indicators for more reliable journals.
 - [2026-10-27 — Improve toolbar status and native host verification](https://github.com/Vaakom/dion-speaker-helper/commit/4cb43743acfcb94e247b71cb023d77e173d3b3da).
 - [2026-10-22 — Normalize Windows temporary paths in installer checks](https://github.com/Vaakom/dion-speaker-helper/commit/e100683166d21a98fe9193801ff83dfaed647a94).

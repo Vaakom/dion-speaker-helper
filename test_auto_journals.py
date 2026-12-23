@@ -12,7 +12,7 @@ class AutoTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    j=Journal({'journals':tmp})
    probe=j.handle({'type':'version_probe'})
-   self.assertEqual(probe['host_version'],'0.8.1')
+   self.assertEqual(probe['host_version'],'0.9.0')
    self.assertEqual(probe['protocol_version'],1)
    ack=j.handle({**self.message(),'extension_version':'0.8.1'})
    meta=json.loads(Path(ack['path'],'meta.json').read_text('utf-8'))

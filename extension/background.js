@@ -1,4 +1,5 @@
 const HOST='local.dion_speaker_helper';
+if (typeof importScripts === 'function') importScripts('snapshot.js');
 let port, clientPromise;
 let hostVersions=null;
 const activeExtensionVersion=chrome.runtime.getManifest?.().version||'unknown';

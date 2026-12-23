@@ -64,7 +64,60 @@
     clearInterval(timer);
     if (enabled) { timer = setInterval(tick, 500); tick(); }
   }
+  let pendingFrame;
+  function shareVideo() {
+    const roots = [...document.querySelectorAll('#screenshare')].filter(visible);
+    if (!enabled || document.hidden || roots.length !== 1) return;
+    const root = roots[0];
+    const videos = root.matches('video') ? [root] : [...root.querySelectorAll('video')];
+    if (videos.length !== 1) return;
+    const v = videos[0];
+    const box = v.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0 || box.right <= 0 || box.bottom <= 0 ||
+        box.left >= innerWidth || box.top >= innerHeight ||
+        !v.checkVisibility({opacityProperty:true,visibilityProperty:true,checkOpacity:true,checkVisibilityCSS:true})) return;
+    const tracks = v.srcObject?.getVideoTracks?.() || [];
+    if (!visible(v) || v.closest('[data-testid="participant"],[data-testid="tile"],.e19i99td0') ||
+        v.paused || v.ended || v.readyState < 2 || !v.videoWidth || !v.videoHeight ||
+        tracks.length !== 1 || tracks[0].readyState !== 'live' || tracks[0].muted || !tracks[0].enabled) return;
+    return v;
+  }
   chrome.runtime.onMessage.addListener((m, sender, reply) => {
+    if (['shareStatus','captureShare','confirmShare'].includes(m.type)) {
+      if (sender.id !== chrome.runtime.id || sender.tab ||
+          (sender.url && sender.url !== chrome.runtime.getURL('background.js'))) return;
+      try {
+        if (m.type === 'shareStatus') {
+          const sharing = [...document.querySelectorAll('#screenshare')].some(visible);
+          if (!sharing) { reply({sharing:false}); return; }
+          const video = shareVideo();
+          if (!video || m.route !== location.href) throw Error('Нет однозначной активной демонстрации в этой вкладке.');
+          pendingFrame = {id:m.id, video, stream:video.srcObject, track:video.srcObject.getVideoTracks()[0]};
+          setTimeout(() => { if (pendingFrame?.id === m.id) pendingFrame = null; }, 20000);
+          reply({sharing:true, page:pageId}); return;
+        }
+        const v = shareVideo();
+        if (!v || m.page !== pageId || m.route !== location.href)
+          throw Error('Нет однозначной активной демонстрации в этой вкладке.');
+        const track = v.srcObject.getVideoTracks()[0];
+        const ok = pendingFrame?.id === m.id && pendingFrame.video === v &&
+                   pendingFrame.stream === v.srcObject && pendingFrame.track === track;
+        if (m.type === 'confirmShare') {
+          pendingFrame = null;
+          reply({ok}); return;
+        }
+        if (!ok) throw Error('Демонстрация изменилась.');
+        if (Math.max(v.videoWidth, v.videoHeight) > 4096) throw Error('Размер кадра превышает 4096 пикселей.');
+        const canvas = document.createElement('canvas');
+        canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+        const at = Date.now();
+        canvas.getContext('2d').drawImage(v, 0, 0);
+        const data = canvas.toDataURL('image/png').split(',')[1];
+        if (!data || data.length > 22369624) throw Error('Не удалось получить PNG до 16 МиБ.');
+        reply({data, at});
+      } catch (e) { reply({error:e.name === 'Error' ? e.message : 'Кадр демонстрации недоступен.'}); }
+      return;
+    }
     if (m.type === 'inspect') reply(inspect());
     if (m.type === 'probe') {
       const seeds=[...document.querySelectorAll('video,[data-testid*="tile"],[data-testid*="participant"],[class*="speaking"],[class*="speaker"]')].filter(visible);

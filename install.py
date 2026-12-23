@@ -57,12 +57,14 @@ def install(args):
     origin = 'chrome-extension://' + args.extension_id + '/'
     config = {'active': str(args.active_file.expanduser().resolve()),
               'sessions': str(args.sessions.expanduser().resolve()), 'journals': str(journals), 'origin': origin}
+    if secretary and secretary.get('notes'):
+        config['notes'] = str(Path(secretary['notes']).expanduser().resolve())
     plan = {'runtime': str(runtime), 'extension': str(extension), 'extension_id': args.extension_id,
             'journals': str(journals), 'native_host': 'local.dion_speaker_helper'}
     if args.dry_run:
         return {**plan, 'state': 'dry_run'}
     runtime.mkdir(parents=True, exist_ok=True)
-    for name in ('native_host.py', 'lifecycle.py'):
+    for name in ('native_host.py', 'lifecycle.py', 'screen_capture.py'):
         shutil.copy2(SOURCE / name, runtime / name)
     (runtime / 'host-config.json').write_text(json.dumps(config, indent=2) + '\n', 'utf-8')
     launcher = runtime / 'host.cmd'

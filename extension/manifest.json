@@ -1,10 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Dion Speaker Helper",
-  "version": "0.8.1",
-  "description": "Локальный журнал имён говорящих для Dion Secretary. Требует проверки индикатора речи.",
+  "version": "0.10.0",
+  "minimum_chrome_version": "127",
+  "description": "Журнал имён Dion и локальный снимок демонстрации по клику на значке во время записи.",
   "permissions": [
     "storage",
+    "contextMenus",
     "nativeMessaging",
     "activeTab",
     "scripting"
@@ -17,7 +19,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_popup": "popup.html"
+    "default_title": "Dion — журнал или снимок демонстрации"
   },
   "options_page": "options.html",
   "content_scripts": [
